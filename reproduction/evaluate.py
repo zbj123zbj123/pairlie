@@ -105,7 +105,7 @@ def run(args):
     assets = args.out / 'assets'
     assets.mkdir(parents=True, exist_ok=True)
     with (assets / 'pairlie-eval15.csv').open('w', encoding='utf-8', newline='') as out:
-        writer = csv.DictWriter(out, fieldnames=['image_id', 'method', 'gamma', *METRICS])
+        writer = csv.DictWriter(out, fieldnames=['image_id', 'method', 'gamma', *METRICS], lineterminator='\n')
         writer.writeheader()
         writer.writerows(rows)
     data = json.dumps(summary, separators=(',', ':'), allow_nan=False)
