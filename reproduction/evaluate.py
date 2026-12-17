@@ -109,7 +109,7 @@ def run(args):
         writer.writeheader()
         writer.writerows(rows)
     data = json.dumps(summary, separators=(',', ':'), allow_nan=False)
-    (args.out / 'results.js').write_text('window.PAIR_RESULTS = ' + data + ';\n', encoding='utf-8')
+    (args.out / 'results.js').write_text('window.PAIR_RESULTS = ' + data + ';\n', encoding='utf-8', newline='\n')
     print(json.dumps({k: v for k, v in summary.items() if k != 'samples'}))
 
 
