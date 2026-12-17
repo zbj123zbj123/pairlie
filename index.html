@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080d17">
+<meta name="description" content="An independent reproduction of PairLIE, a CVPR 2023 low-light enhancement method. Explore Retinex layers and compare ten illumination settings on LOL-v1.">
+<title>PairLIE · Low-Light Image Enhancement | CVPR 2023 Reproduction</title>
+<link rel="icon" href="assets/mark.svg">
+<meta property="og:image" content="https://zbj123zbj123.github.io/pairlie/assets/fuji-pair.webp">
+<link rel="preload" href="assets/fuji-low.webp" as="image">
+<link rel="preload" href="assets/fuji-pair.webp" as="image">
+<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="research.css">
+<link rel="stylesheet" href="academic.css">
+<link rel="stylesheet" href="pair.css">
+<script defer src="results.js"></script>
+<script defer src="app.js"></script>
+<script defer src="academic.js"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.11.8-.25.8-.56v-2.16c-3.24.7-3.92-1.37-3.92-1.37-.53-1.35-1.29-1.7-1.29-1.7-1.06-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.27 3.39.98.1-.75.4-1.26.75-1.55-2.6-.29-5.32-1.3-5.32-5.76 0-1.27.46-2.32 1.2-3.13-.12-.3-.52-1.48.12-3.09 0 0 .98-.31 3.2 1.2a11 11 0 0 1 5.85 0c2.23-1.51 3.2-1.2 3.2-1.2.65 1.61.25 2.79.13 3.09.75.81 1.2 1.86 1.2 3.13 0 4.47-2.73 5.47-5.33 5.76.42.37.8 1.07.8 2.16v3.21c0 .31.2.68.8.56A11.6 11.6 0 0 0 12 .7Z"/></symbol>
+<symbol id="i-paper" viewBox="0 0 24 24"><path d="M14 2.5H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8.6L14 2.5ZM14 3v6h5.5M8 13h8M8 17h5"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4.8q0-2.3 2-1.2l12 7.2q1.8 1.2 0 2.4L8 20.4q-2 1.1-2-1.2z"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+<symbol id="i-compare" viewBox="0 0 24 24"><path d="M8.5 6.7 3.1 12l5.4 5.3m7-10.6 5.4 5.3-5.4 5.3" stroke-width="2.15"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M3 9V4a1 1 0 0 1 1-1h5m6 0h5a1 1 0 0 1 1 1v5M3 15v5a1 1 0 0 0 1 1h5m6 0h5a1 1 0 0 0 1-1v-5"/></symbol>
+<symbol id="i-ride" viewBox="0 0 24 24"><rect x="5.5" y="1.5" width="13" height="21" rx="6.5"/><path d="M12 6v4"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect x="2" y="3.5" width="20" height="17" rx="3"/><circle cx="8" cy="9.25" r="2.1"/><path d="m6 20 8-8q1.7-1.7 3.2 0l4.8 5"/></symbol>
+<symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+<symbol id="i-photo" viewBox="0 0 24 24"><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M12 4v11m-4-4 4 4 4-4"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.8 14A9 9 0 0 1 10 3.25 9 9 0 1 0 20.8 14Z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2M12 20.5v2M1.5 12h2M20.5 12h2M4.5 4.5 6 6m12 12 1.5 1.5M4.5 19.5 6 18M18 6l1.5-1.5"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol></defs></svg>
+<header id="bar">
+<div class="bar-inner">
+<a href="#home" class="logo" aria-label="PairLIE"><img src="assets/mark.svg" width="39" height="39" alt="">PairLIE</a>
+<nav id="nav">
+<a href="#home" class="active">Overview</a>
+<a href="#method">Framework</a>
+<a href="#studio">Demo</a>
+<a href="#compare">Comparisons</a>
+<a href="#results">Results</a>
+<a href="#citation">References</a>
+</nav>
+<div class="utility">
+<a class="git" target="_blank" rel="noopener" href="https://github.com/zbj123zbj123/pairlie" aria-label="PairLIE GitHub"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg><span>GitHub</span></a>
+<button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+</div></div>
+</header>
+<main>
+<section id="home" class="hero compare" style="--cut:57%">
+<div id="panorama" class="panorama">
+<img class="scene low" fetchpriority="high" src="assets/fuji-low.webp" alt="Mount Fuji at dusk, an AI-generated example">
+<img class="scene enhanced" fetchpriority="high" src="assets/fuji-pair.webp" alt="The same scene after enhancement with PairLIE">
+</div>
+<div class="veil"></div>
+<div class="intro">
+<div class="venue"><span>CVPR 2023</span><span class="independent">Reproduction</span></div>
+<h1>Pair<span>LIE</span></h1>
+<p class="study-title">Learning a Simple Low-Light Image Enhancer <br>From Paired Low-Light Instances</p>
+<div class="byline">Paper by Zhenqi Fu, Yan Yang, Xiaotong Tu, Yue Huang, <br>Xinghao Ding and Kai-Kuang Ma</div>
+<div class="actions">
+<a class="btn primary" href="https://zhenqifu.github.io/personal_page/23_CVPR.pdf" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-paper"/></svg><span>Paper</span></a>
+<a class="btn glass" href="#method"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="6" rx="1"/><rect x="2" y="16" width="7" height="6" rx="1"/><rect x="15" y="16" width="7" height="6" rx="1"/><path d="M12 8v4M5.5 16v-4h13v4"/></svg><span>Framework</span></a>
+<button class="btn glass" id="watch"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>Video</span></button>
+</div>
+</div>
+<span class="split" aria-hidden="true"><span class="knob"><svg class="icon" aria-hidden="true"><use href="#i-compare"/></svg></span></span>
+<input type="range" value="57" min="0" max="100" aria-label="Compare input with PairLIE" class="slider">
+<div class="hero-legend"><span><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg><span>Input</span></span><span><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg><span>Enhanced</span></span></div>
+<div class="hero-foot">
+<div class="scene-choices" id="hero-list"></div>
+<div class="scene-description"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg><span id="scene-title" aria-live="polite"></span></div>
+<button class="expand" id="focus" title="View comparison only" aria-label="View comparison only"><svg class="icon" aria-hidden="true"><use href="#i-full"/></svg></button>
+</div>
+</section>
+<section id="abstract" class="paper-section">
+  <div class="content manuscript summary">
+    <div><div class="eyebrow">Overview</div><h2>Abstract</h2>
+    <p>How can a network learn to brighten a scene when both training photographs are dark? Fu et al. use two views of the same scene under different lighting. The light may change, but the surfaces should have similar <strong>reflectance</strong>. This gives PairLIE a training signal without a well-lit target.</p>
+    <p>We ran the released model on all 15 test pairs in LOL-v1. At the paper’s setting, we obtained <strong>19.51 dB PSNR</strong> and <strong>0.736 SSIM</strong>. We then varied the illumination exponent across ten settings to see why the two metrics favor different results.</p></div>
+    <figure class="film"><video id="reel" controls muted loop playsinline preload="metadata" poster="assets/fuji-pair.webp" src="assets/showcase.mp4" aria-label="Four PairLIE comparisons and an animated Retinex decomposition"></video>
+      <figcaption>Four scenes and a closer look at the layers <span id="duration"></span></figcaption>
+    </figure>
+  </div>
+</section>
+<section id="method" class="paper-section">
+  <div class="content manuscript">
+    <div class="method-intro"><div><div class="eyebrow">Method</div><h2>Proposed Framework</h2></div>
+    <p>During training, a shared network processes a pair of low-light images. The <strong>projection loss</strong> keeps the filtered image close to the input. A <strong>consistency loss</strong> brings the two reflectance maps together. A <strong>Retinex loss</strong> constrains how illumination and reflectance explain the projected image.</p></div>
+    <figure class="scientific" id="framework">
+      <button class="open-figure" aria-label="Enlarge PairLIE training and inference diagram"><img src="assets/framework.svg" alt="Two low-light images train the same network. Their estimated reflectances are compared. Inference takes one input." width="1480" height="730"></button>
+      <figcaption><strong>Figure 1. Learning from two exposures.</strong> Our diagram follows the paired training objective in Section 3 of Fu et al. The top row uses an illustrative exposure pair. A second image supplies supervision during training. At test time, the model needs only one photograph.</figcaption>
+      <div class="source-links"><a href="https://zhenqifu.github.io/personal_page/23_CVPR.pdf#page=3" target="_blank" rel="noopener">Original paper · Fig. 2</a><a href="assets/framework.svg" download>Download SVG</a><button class="zoom-link"><svg class="icon" aria-hidden="true"><use href="#i-full"/></svg>Enlarge</button></div>
+    </figure>
+    <div class="derivation">
+      <h3>Why a smaller exponent brightens shadows</h3>
+      <p>PairLIE separates a filtered image <i>X</i> into illumination <i>L</i> and reflectance <i>R</i>. The model raises each light value to a power before multiplying it back into the reflectance. For a light value of 0.1, an exponent of 0.20 gives 0.631, while 0.14 gives 0.724.</p>
+      <div class="equations">
+        <div class="math-row"><b>Decomposition</b><div class="maths"><span><var>X</var> = P(I)</span><span><var>L</var> = L-Net(X)</span><span><var>R</var> = R-Net(X)</span><span><var>X</var> ≈ L ⊙ R</span></div></div>
+        <div class="math-row"><b>Enhancement</b><div class="maths"><span><var>I<sub>en</sub></var> = L<sup>γ</sup> ⊙ R</span></div></div>
+      </div>
+      <p class="notation"><strong>Notation.</strong> Our <i>X</i> and <i>γ</i> correspond to <i>i</i> and <i>λ</i> in the paper. The symbol ⊙ denotes elementwise multiplication, using the same illumination value for all three color channels.</p>
+    </div>
+    <div class="method-intro" id="implementation"><div><div class="eyebrow">Implementation</div><h2>Network Architecture</h2></div>
+    <p>Each of the three branches uses five 3 × 3 convolutions. <strong>P-Net</strong> filters the input. <strong>L-Net</strong> and <strong>R-Net</strong> then predict a single-channel illumination map and a three-channel reflectance map from the same projection.</p></div>
+    <figure class="scientific" id="architecture-figure">
+      <button class="open-figure" aria-label="Enlarge the detailed network diagram"><img src="assets/network.svg" alt="Five convolutional layers per branch. A projection of the input feeds the light and reflectance branches in parallel." width="1480" height="700" loading="lazy"></button>
+      <figcaption><strong>Figure 2. Inside the three networks.</strong> We reconstructed the architecture from the authors’ PyTorch code. The Mount Fuji example uses an AI-generated input and the released checkpoint.</figcaption>
+      <div class="source-links"><a href="https://github.com/zhenqifu/PairLIE/blob/3fd5c1586aa5f8f0736382de36d5bf46a4e208c2/net/net.py" target="_blank" rel="noopener">Model source</a><a href="assets/network.svg" download>Download SVG</a><button class="zoom-link"><svg class="icon" aria-hidden="true"><use href="#i-full"/></svg>Enlarge</button></div>
+    </figure>
+    <details class="parameter-details"><summary>How the three branches add up to 341,767 parameters</summary>
+      <p>Each branch begins with a 3 → 64 convolution and contains three 64 → 64 convolutions. With biases, these four layers account for 1,792 + 3 × 36,928 = 112,576 parameters. Reflection padding preserves the spatial dimensions.</p>
+      <p>The final convolution adds 1,731 parameters for an RGB output or 577 for a single channel. The two RGB branches therefore have 114,307 parameters each, and the light branch has 113,153. In the repository, P-Net is named <code>N_net</code>.</p>
+    </details>
+    <details class="parameter-details"><summary>How does this differ from SCI?</summary><p><a href="https://github.com/vis-opt-group/SCI/tree/main/CVPR" target="_blank" rel="noopener">SCI (CVPR 2022)</a> refines an illumination estimate through self-calibration during training. At test time it divides the input by a single estimated light map. PairLIE learns from pairs of dark views and predicts reflectance directly. Changing the exponent then changes the contribution of illumination without recomputing the reflectance.</p><p>Both methods enhance one photograph at test time. Their main differences are the training signal and the way they reconstruct the output.</p></details>
+  </div>
+</section>
+<section id="walkthrough" class="method-section band"><div class="content block">
+ <div class="sectitle"><div><div class="eyebrow">Interactive walkthrough</div><h2>From a frame to its layers</h2></div><p>Select a step to see what the model extracts from the Tokyo photograph. The same pixels appear at each stage, which makes the changes easier to follow.</p></div>
+ <div class="step-demo"><figure><img id="step-image" src="assets/shinjuku-low.webp" alt="Street in Shinjuku" loading="lazy"><figcaption id="step-caption"></figcaption></figure><div>
+ <div class="flow-top"><h3 id="step-title">Input</h3><button id="animate" class="text-btn">Pause</button></div>
+ <p id="step-text"></p><div id="network" class="network"></div>
+ <p class="fine step-foot">The two prediction branches run in parallel. This sequence displays their outputs one at a time.</p></div></div>
+</div></section>
+<section id="studio" class="content block">
+ <div class="sectitle"><div><div class="eyebrow">Interactive demo</div><h2>Relight a night scene</h2></div>
+ <p>Drag the divider and adjust <strong>γ</strong> to change the lighting while holding reflectance fixed. Compare the paper’s LOL setting of 0.14 with its general setting of 0.20.</p></div>
+ <div class="playground">
+ <div id="lab" class="compare" style="--cut:43%">
+ <img id="raw" src="assets/dusk-low.webp" alt="Low-light input">
+ <canvas class="enhanced" id="out" width="1280" height="854" aria-label="Recomposed image"></canvas>
+ <span class="split" aria-hidden="true"><span class="knob"><svg class="icon"><use href="#i-compare"/></svg></span></span>
+ <input type="range" min="0" max="100" value="43" class="slider" aria-label="Compare original and recomposed layers">
+ <span class="tag left">Input</span><span class="tag right" id="out-tag">PairLIE</span>
+ <div id="busy" role="status"><span>Loading layers…</span></div>
+ </div>
+ <div class="panel">
+ <div><h3 id="lab-name">Scene</h3><div class="scene-choices" id="lab-list"></div></div>
+ <div><label for="gamma">Illumination exponent <output id="gamma-out">0.20</output></label>
+ <input type="range" min="0" max="1" step=".01" value=".20" id="gamma">
+ <div class="seg" id="presets"><button data-g="0">R only</button><button data-g="0.14">0.14</button><button data-g="0.2">0.20</button><button data-g="1">1.00</button></div></div>
+ <p class="fine" id="gamma-tip"></p><button id="save" class="btn primary" disabled><svg class="icon"><use href="#i-photo"/></svg>Save image</button>
+ </div></div>
+ <p id="feedback" class="fine caveat">The browser recombines stored illumination and reflectance maps from the released model. The 8-bit previews can differ slightly from full-precision inference. The benchmark uses the original model outputs.</p>
+</section>
+<section class="band" id="compare">
+  <div class="content block">
+    <div class="sectitle">
+      <div><div class="eyebrow">Aligned crops</div><h2>Qualitative Comparisons</h2></div>
+      <p>Choose a photograph and move the frame across it. The four views below follow the same patch of the original image, so you can compare edges, color and noise.</p>
+    </div>
+    <div class="inspect">
+      <div class="locator" id="locator" tabindex="0" role="group" aria-label="Crop position. Drag or use the arrow keys to move the frame.">
+        <img id="inspect-main" alt="Original view" loading="lazy" src="assets/shinjuku-low.webp" width="1920" height="1280">
+        <div id="frame"></div>
+      </div>
+      <div class="inspect-copy">
+        <div id="photo-picks" class="scene-choices"></div>
+        <div class="insight" aria-live="polite"><h3 id="detail-name"></h3><p id="detail-caption"></p></div>
+        <div class="zoom-panel">
+          <label for="magnify">Zoom <output id="zoom-value">4×</output></label>
+          <input min="1" max="7" step="0.5" type="range" id="magnify" value="4">
+          <button type="button" class="text-btn" id="reset-frame">Reset view</button>
+        </div>
+      </div>
+    </div>
+<div class="quad"><figure><div class="crop"><img draggable="false" loading="lazy" alt="Input detail"></div><figcaption>Input<span>I</span></figcaption></figure>
+<figure><div class="crop"><img draggable="false" loading="lazy" alt="Projection detail"></div><figcaption>Projection<span>X</span></figcaption></figure>
+<figure><div class="crop"><img draggable="false" loading="lazy" alt="Reflectance detail"></div><figcaption>Reflectance<span>R</span></figcaption></figure>
+<figure><div class="crop"><img draggable="false" loading="lazy" alt="PairLIE detail"></div><figcaption>PairLIE<span>γ = 0.20</span></figcaption></figure></div><p class="fine caveat">These crops come from the same camera frame. Projection suppresses some local variation. Reflectance can still contain texture from the lighting or noise from the sensor.</p></div></section>
+<section id="results" class="content block">
+ <div class="sectitle"><div><div class="eyebrow">Reproduction · LOL-v1</div><h2>Reproducing Table 1</h2></div>
+ <p>Using the released checkpoint on all 15 test pairs, we matched both reported scores at the precision of the paper. Our additional tests compare two simple baselines and ten illumination exponents.</p></div>
+ <div class="tabwrap"><table><thead><tr><th>Method</th><th>Setting</th><th>PSNR (dB) ↑</th><th>SSIM ↑</th></tr></thead>
+ <tbody><tr><th>Low-light input</th><td>Unchanged</td><td>7.7733</td><td>0.1952</td></tr>
+ <tr><th>Square-root correction</th><td>√I</td><td>12.3288</td><td>0.5626</td></tr>
+ <tr><th>PairLIE · paper</th><td>γ = 0.14</td><td>19.51</td><td>0.736</td></tr>
+ <tr class="focus-row"><th>PairLIE · reproduced</th><td>γ = 0.14</td><td>19.5139</td><td>0.7359</td></tr>
+ <tr><th>PairLIE · general setting</th><td>γ = 0.20</td><td>18.4684</td><td>0.7473</td></tr></tbody></table></div>
+ <div class="table-notes"><p>We evaluated the pretrained weights without retraining. Each row is the mean of 15 full-resolution RGB scores at 600 × 400. The paper row is taken from <a href="https://zhenqifu.github.io/personal_page/23_CVPR.pdf#page=6" target="_blank" rel="noopener">Fu et al., Table 1</a>.</p>
+ <p>PSNR measures pixel agreement. SSIM compares local luminance, contrast and structure. Both metrics use the paired reference image, which the model never sees during inference.</p></div>
+ <div class="links result-links"><a href="assets/pairlie-eval15.csv" download>Download 180 measurements ↓</a><a href="https://github.com/zbj123zbj123/pairlie/tree/main/reproduction" target="_blank" rel="noopener">Reproduction scripts ↗</a></div>
+</section>
+<section id="sweep" class="band"><div class="content block">
+ <div class="sectitle"><div><div class="eyebrow">Additional experiment</div><h2>Which exponent works best?</h2></div>
+ <p>On this test set, the highest mean PSNR occurs at γ = 0.14. Mean SSIM peaks at 0.20. Switch metrics or select a photograph to see whether the same pattern holds for a single scene.</p></div>
+ <div class="explorer">
+ <div class="chart-side"><div class="flow-top"><div class="seg" id="metric"><button data-key="psnr_db" aria-pressed="true">PSNR</button><button data-key="ssim" aria-pressed="false">SSIM</button></div>
+ <select id="sample" aria-label="Test sample"><option value="-1">All 15 images</option></select></div>
+ <svg id="curve" role="img" aria-label="Score by exponent"></svg>
+ <label for="scale">Illumination exponent <output id="chosen"></output></label><input type="range" id="scale" min="0" max="9" value="3" step="1">
+ <div class="ends"><span>0.00 · Reflectance</span><span>1.00 · Reconstruction</span></div>
+ </div><div class="readouts" aria-live="polite"><div class="eyebrow" id="metric-title"></div><div id="score"></div><p id="finding"></p><div id="baselines"></div></div>
+ </div>
+ <div class="takeaways"><div><h3>One image can change the ranking</h3><p>Switching from 0.20 to 0.14 improves PSNR for 10 of the 15 images. It improves SSIM for only four. The two metrics reward different properties of the output.</p></div><div><h3>Limits of the evidence</h3><p>The 180 measurements cover 15 distinct scenes. These results describe this test set. A brightened shadow may show more detail and also reveal a color cast, as in the Iceland example.</p></div></div>
+<div class="failure"><div><div class="eyebrow">Failure case</div><h3>When the snow turns red</h3><p>The foreground of this night photograph takes on a strong red tint. Inspect the reflectance map. The tint is already there, so changing a single illumination exponent cannot remove it.</p><button id="inspect-failure" class="text-btn">Explore this scene in the demo ↗</button></div><div class="case-images"><figure><img src="assets/aurora-low.webp" alt="Iceland night scene" loading="lazy"><figcaption>Input</figcaption></figure><figure><img src="assets/aurora-R.webp" alt="Reflectance with a red foreground" loading="lazy"><figcaption>Reflectance</figcaption></figure><figure><img src="assets/aurora-pair.webp" alt="Enhanced image with a red cast in the snow" loading="lazy"><figcaption>PairLIE</figcaption></figure></div></div></div></section>
+<section id="citation"><div class="content block paper">
+<div><div class="eyebrow">Original paper · CVPR 2023</div><h2>Learning a Simple Low-Light Image Enhancer From Paired Low-Light Instances</h2>
+<p>Zhenqi Fu, Yan Yang, Xiaotong Tu, Yue Huang, Xinghao Ding and Kai-Kuang Ma</p>
+<div class="links"><a href="https://zhenqifu.github.io/personal_page/23_CVPR.pdf" target="_blank" rel="noopener">Paper ↗</a><a href="https://github.com/zhenqifu/PairLIE" target="_blank" rel="noopener">Authors’ code ↗</a><a href="https://github.com/zbj123zbj123/pairlie" target="_blank" rel="noopener">Our code ↗</a></div></div>
+<div class="bib"><div><h3>BibTeX</h3><button id="copy"><svg class="icon"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+<pre id="citation-text">@inproceedings{fu2023learning,
+  title={Learning a Simple Low-Light Image Enhancer From Paired Low-Light Instances},
+  author={Fu, Zhenqi and Yang, Yan and Tu, Xiaotong and Huang, Yue and Ding, Xinghao and Ma, Kai-Kuang},
+  booktitle={Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition},
+  pages={22252--22261},
+  year={2023}
+}</pre></div>
+<div class="related">
+  <h3>Related research</h3>
+  <a href="https://arxiv.org/abs/1808.04560" target="_blank" rel="noopener"><span>LOL dataset</span><strong>Deep Retinex Decomposition for Low-Light Enhancement</strong><small>Wei et al. · BMVC 2018</small></a>
+  <a href="https://www.ece.uwaterloo.ca/~z70wang/publications/ssim.html" target="_blank" rel="noopener"><span>SSIM metric</span><strong>Image Quality Assessment: From Error Visibility to Structural Similarity</strong><small>Wang et al. · IEEE TIP 2004</small></a>
+</div>
+</div></section>
+</main>
+<footer class="content"><a href="#home" class="logo"><img src="assets/mark.svg" width="39" height="39" alt="">PairLIE</a>
+<span class="fine">Independent reproduction of PairLIE · CVPR 2023</span>
+<button id="credits">Image credits</button><a href="#home">Back to top</a></footer>
+<dialog id="figure-view" aria-label="Framework diagram viewer">
+  <div class="figure-tools"><strong id="figure-name">PairLIE architecture</strong><div class="figure-buttons"><button id="zoom-out" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="zoom-in" aria-label="Zoom in">+</button><button aria-label="Close figure" class="close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div></div>
+  <div id="figure-scroll" tabindex="0" role="region" aria-label="Scrollable diagram"><img id="enlarged" alt="" draggable="false"></div>
+  <p class="view-hint">Swipe to explore the diagram or tap Fit to see it all.</p>
+</dialog>
+<dialog id="movie" aria-label="PairLIE demo"><button class="close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+<video playsinline controls preload="none" poster="assets/fuji-low.webp" src="assets/showcase.mp4" aria-label="PairLIE on four night scenes"></video></dialog>
+<dialog id="sources"><button class="close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button><h2>Image credits</h2>
+<p>We generated the Mount Fuji illustration with OpenAI and used five photographs under the Unsplash License. PairLIE produced the enhanced views. We excluded all six scenes from the LOL-v1 evaluation.</p><div id="source-links"></div>
+<a href="https://unsplash.com/license" target="_blank" rel="noopener">Unsplash License</a></dialog>
+</body></html>
