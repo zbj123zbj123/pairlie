@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080d17">
+<script>
+try { if (localStorage.getItem('pairlie-theme') === 'light') document.documentElement.dataset.theme='light'; } catch {}
+</script>
 <meta name="description" content="An independent reproduction of PairLIE, a CVPR 2023 low-light enhancement method. Explore Retinex layers and compare ten illumination settings on LOL-v1.">
 <title>PairLIE · Low-Light Image Enhancement | CVPR 2023 Reproduction</title>
 <link rel="icon" href="assets/mark.svg">
@@ -14,8 +17,11 @@
 <link rel="stylesheet" href="research.css">
 <link rel="stylesheet" href="academic.css">
 <link rel="stylesheet" href="pair.css">
+<link rel="stylesheet" href="theme.css?v=2">
+<link rel="stylesheet" href="photo.css?v=2">
+<script defer src="pair-worker.js?v=2"></script>
 <script defer src="results.js"></script>
-<script defer src="app.js"></script>
+<script defer src="app.js?v=2"></script>
 <script defer src="academic.js"></script>
 </head>
 <body>
@@ -48,6 +54,7 @@
 <a href="#citation">References</a>
 </nav>
 <div class="utility">
+<button id="theme" aria-label="Switch to light mode" title="Switch to light mode"><svg aria-hidden="true" class="icon day"><use href="#i-sun"/></svg><svg aria-hidden="true" class="icon night"><use href="#i-moon"/></svg></button>
 <a class="git" target="_blank" rel="noopener" href="https://github.com/zbj123zbj123/pairlie" aria-label="PairLIE GitHub"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg><span>GitHub</span></a>
 <button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
 </div></div>
@@ -65,7 +72,8 @@
 <p class="study-title">Learning a Simple Low-Light Image Enhancer <br>From Paired Low-Light Instances</p>
 <div class="byline">Paper by Zhenqi Fu, Yan Yang, Xiaotong Tu, Yue Huang, <br>Xinghao Ding and Kai-Kuang Ma</div>
 <div class="actions">
-<a class="btn primary" href="https://zhenqifu.github.io/personal_page/23_CVPR.pdf" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-paper"/></svg><span>Paper</span></a>
+<a class="btn primary try" href="#studio"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Try your photo</span></a>
+<a class="btn glass" href="https://zhenqifu.github.io/personal_page/23_CVPR.pdf" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-paper"/></svg><span>Paper</span></a>
 <a class="btn glass" href="#method"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="6" rx="1"/><rect x="2" y="16" width="7" height="6" rx="1"/><rect x="15" y="16" width="7" height="6" rx="1"/><path d="M12 8v4M5.5 16v-4h13v4"/></svg><span>Framework</span></a>
 <button class="btn glass" id="watch"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>Video</span></button>
 </div>
@@ -129,8 +137,8 @@
  <p class="fine step-foot">The two prediction branches run in parallel. This sequence displays their outputs one at a time.</p></div></div>
 </div></section>
 <section id="studio" class="content block">
- <div class="sectitle"><div><div class="eyebrow">Interactive demo</div><h2>Relight a night scene</h2></div>
- <p>Drag the divider and adjust <strong>γ</strong> to change the lighting while holding reflectance fixed. Compare the paper’s LOL setting of 0.14 with its general setting of 0.20.</p></div>
+ <div class="sectitle"><div><div class="eyebrow">Interactive demo</div><h2>Try your own photo</h2></div>
+ <p>Open a low-light photo or drop it onto the image. PairLIE runs on your device. Drag the divider to compare the result and adjust <strong>γ</strong> to control how much light returns to the scene.</p></div>
  <div class="playground">
  <div id="lab" class="compare" style="--cut:43%">
  <img id="raw" src="assets/dusk-low.webp" alt="Low-light input">
@@ -138,16 +146,26 @@
  <span class="split" aria-hidden="true"><span class="knob"><svg class="icon"><use href="#i-compare"/></svg></span></span>
  <input type="range" min="0" max="100" value="43" class="slider" aria-label="Compare original and recomposed layers">
  <span class="tag left">Input</span><span class="tag right" id="out-tag">PairLIE</span>
- <div id="busy" role="status"><span>Loading layers…</span></div>
+ <div id="busy" role="status"><div class="processing"><span>Loading layers…</span><progress id="process-meter" max="15" hidden></progress><button id="cancel-photo" hidden>Cancel</button></div></div>
+ <div class="drop-message" hidden>Drop a photo to enhance it</div>
  </div>
  <div class="panel">
- <div><h3 id="lab-name">Scene</h3><div class="scene-choices" id="lab-list"></div></div>
+ <div class="photo-picker">
+  <button type="button" class="btn primary" id="pick-photo"><svg class="icon" aria-hidden="true"><use href="#i-add"/></svg><span>Open a photo</span></button>
+  <input id="file" type="file" hidden accept="image/jpeg,image/png,image/webp,image/avif" aria-label="Choose a photo">
+  <p class="privacy fine"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>Your photo stays on this device.</p>
+  <p class="upload-status" id="photo-status" role="status" aria-live="polite"></p>
+  <div id="model-help" hidden><a href="https://raw.githubusercontent.com/zhenqifu/PairLIE/3fd5c1586aa5f8f0736382de36d5bf46a4e208c2/weights/PairLIE.pth" target="_blank" rel="noopener">Get PairLIE.pth</a> · <button class="text-btn" id="pick-model">Load weights</button><input type="file" id="model-file" accept=".pth" aria-label="Choose PairLIE weights" hidden></div>
+ </div>
+ <div><div class="photo-row"><h3 id="lab-name">Scene</h3><button type="button" class="text-btn" id="clear-photo" hidden>Clear photo</button></div><div class="scene-choices" id="lab-list"></div></div>
  <div><label for="gamma">Illumination exponent <output id="gamma-out">0.20</output></label>
  <input type="range" min="0" max="1" step=".01" value=".20" id="gamma">
  <div class="seg" id="presets"><button data-g="0">R only</button><button data-g="0.14">0.14</button><button data-g="0.2">0.20</button><button data-g="1">1.00</button></div></div>
- <p class="fine" id="gamma-tip"></p><button id="save" class="btn primary" disabled><svg class="icon"><use href="#i-photo"/></svg>Save image</button>
+ <p class="fine" id="gamma-tip"></p>
+ <div class="save-photo"><div class="seg" id="view-layer" aria-label="Displayed layer"><button data-view="output" aria-pressed="true">Enhanced</button><button data-view="L" aria-pressed="false">Light</button><button data-view="R" aria-pressed="false">Reflectance</button></div>
+ <button id="save" class="btn" disabled><svg class="icon"><use href="#i-photo"/></svg><span>Save image</span></button></div>
  </div></div>
- <p id="feedback" class="fine caveat">The browser recombines stored illumination and reflectance maps from the released model. The 8-bit previews can differ slightly from full-precision inference. The benchmark uses the original model outputs.</p>
+ <p id="feedback" class="fine caveat">Choose a JPEG, PNG, WebP or AVIF image. The live model processes a preview up to 640 pixels on its longest side. The online demo downloads the authors’ weights (1.4 MB) on first use. Samples use precomputed maps. Benchmark scores use the full test images.</p>
 </section>
 <section class="band" id="compare">
   <div class="content block">
