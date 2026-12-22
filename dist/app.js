@@ -260,54 +260,217 @@ new IntersectionObserver(list=>{visible=list[0].isIntersecting},{threshold:.25})
 setInterval(()=>{if(visible&&playing&&!document.hidden&&!document.querySelector('dialog[open]'))selectPhase((phase+1)%5)},4300);
 text('#duration','00:31');
 
-// Live reconstruction. Only a local file preview needs the embedded copy.
-const offline=location.protocol==='file:'?new Promise((resolve,reject)=>{
-  const s=document.createElement('script');s.onload=resolve;s.onerror=reject;s.src='offline.js';document.head.append(s);
+// Appearance is the only UI preference persisted by the site.
+function updateTheme(){
+  const light=document.documentElement.dataset.theme==='light';
+  const label=light?'Switch to dark mode':'Switch to light mode';
+  $('#theme').setAttribute('aria-label',label);
+  $('#theme').title=label;
+  $('meta[name="theme-color"]').content=light?'#fcfaf6':'#080d17';
+}
+updateTheme();
+on('#theme','click',()=>{
+  const mode=document.documentElement.dataset.theme==='light'?'dark':'light';
+  document.documentElement.dataset.theme=mode;
+  try{localStorage.setItem('pairlie-theme',mode)}catch{}
+  updateTheme();
+});
+
+// The file preview embeds the six example layer pairs. The course archive
+// also supplies an offline copy of the official checkpoint.
+const offline=location.protocol==='file:'?new Promise(resolve=>{
+  const s=document.createElement('script');s.onload=resolve;s.onerror=resolve;s.src='offline.js';document.head.append(s);
 }):Promise.resolve();
 const canvas=$('#out'),ctx=canvas.getContext('2d'),control=$('#gamma');
-let data,job=0,scheduled=0;
+const checkpointURLs=[
+  'https://raw.githubusercontent.com/zhenqifu/PairLIE/3fd5c1586aa5f8f0736382de36d5bf46a4e208c2/weights/PairLIE.pth',
+  'https://cdn.jsdelivr.net/gh/zhenqifu/PairLIE@3fd5c1586aa5f8f0736382de36d5bf46a4e208c2/weights/PairLIE.pth'
+];
+const digest='e223ec9e66504550e69f65b631ce520be9b5c4e8e0aba882768d06af355b0631';
+let data,job=0,scheduled=0,worker=null,modelPromise=null,fetchAbort=null,view='output',lastExample=labIndex;
+async function verify(bytes){
+  if(bytes.byteLength!==1377483)throw Error('Unexpected weight size');
+  const hash=await crypto.subtle.digest('SHA-256',bytes);
+  const hex=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+  if(hex!==digest)throw Error('Unexpected checkpoint');
+  return bytes;
+}
+async function fetchModel(){
+  await offline;
+  if(window.PAIR_CHECKPOINT){
+    return verify(Uint8Array.from(atob(window.PAIR_CHECKPOINT),x=>x.charCodeAt(0)).buffer);
+  }
+  for(const url of checkpointURLs){
+    const controller=new AbortController();
+    fetchAbort=controller;
+    const timer=setTimeout(()=>controller.abort(),13000);
+    try{
+      const r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,cache:'force-cache'});
+      if(r.ok)return await verify(await r.arrayBuffer());
+    }catch{}finally{clearTimeout(timer)}
+    if(fetchAbort!==controller)throw Error('Cancelled');
+  }
+  throw Error('Model unavailable');
+}
 async function pixels(src){
   const im=new Image();im.src=src;await im.decode();
   const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;
   const c2=c.getContext('2d');c2.drawImage(im,0,0);return c2.getImageData(0,0,c.width,c.height);
 }
+function setBusy(label='',canCancel=false,step=0){
+  const busy=$('#busy');busy.hidden=!label;
+  text('#busy span',label);
+  $('#cancel-photo').hidden=!canCancel;
+  $('#process-meter').hidden=!step;
+  $('#process-meter').value=step;
+  $('#save').disabled=!!label||!data;
+  $('#lab').setAttribute('aria-busy',String(!!label));
+  $('#lab .slider').disabled=!!label;
+}
+function nextJob(){
+  if(worker){worker.terminate();worker=null}
+  if(fetchAbort){fetchAbort.abort();fetchAbort=null;modelPromise=null}
+  cancelAnimationFrame(scheduled);
+  text('#photo-status','');$('#model-help').hidden=true;
+  return ++job;
+}
+function showOriginal(name,src,w,h){
+  const input=$('#raw');input.src=src;input.alt=name+' in low light';
+  text('#lab-name',name);
+  canvas.width=w;canvas.height=h;
+  data.image=ctx.createImageData(w,h);
+  view='output';markChoices();setBusy();
+  $('#clear-photo').hidden=labIndex!==-1;
+  split($('#lab'),43);paint();
+}
 async function loadLayers(i){
-  const id=++job;
-  labIndex=i;markChoices();
-  $('#busy').hidden=false;$('#save').disabled=true;
-  const name=scenes[i][0];
+  const id=nextJob(),name=scenes[i][0];setBusy('Loading layers…');
   try{
     await offline;
     const urls=window.PAIR_MAPS?.[name]||['L','R'].map(k=>'assets/'+name+'-'+k+'.webp');
     const [light,refl]=await Promise.all(urls.map(pixels));
     if(id!==job)return;
-    const input=$('#raw');input.src='assets/'+name+'-low.webp';input.alt=nameAt(i)+' in low light';
-    text('#lab-name',nameAt(i)+(i===0?' · AI-generated':''));
-    canvas.width=light.width;canvas.height=light.height;
-    data={light:light.data,refl:refl.data,image:ctx.createImageData(light.width,light.height)};
-    $('#busy').hidden=true;$('#save').disabled=false;
-    split($('#lab'),43);paint();
-  }catch(e){if(id===job)text('#busy span','Could not load the layers. Try another scene.');console.error(e)}
+    lastExample=labIndex=i;
+    data={light:light.data,refl:refl.data};
+    showOriginal(nameAt(i)+(i===0?' · AI-generated':''),'assets/'+name+'-low.webp',light.width,light.height);
+  }catch(e){if(id===job){setBusy();text('#photo-status','Could not load the sample. Try another scene.')}}
 }
 function paint(){
   const g=Number(control.value);
-  text('#gamma-out',g.toFixed(2));text('#out-tag','γ = '+g.toFixed(2));
+  text('#gamma-out',g.toFixed(2));text('#out-tag',view==='L'?'Illumination':view==='R'?'Reflectance':'γ = '+g.toFixed(2));
   $$('#presets button').forEach(b=>press(b,Number(b.dataset.g)===g));
-  text('#gamma-tip',g===0?'Reflectance alone. The lighting contribution is now uniform.':g===1?'At γ = 1, the two layers reconstruct the filtered frame.':g===.14?'The authors use 0.14 on the very dark LOL test images.':g===.2?'The general setting used in the six gallery examples.':g<.20?'Lower values lift dark regions more and reduce the effect of shading.':'Higher values keep more of the estimated illumination and leave deeper shadows.');
+  $$('#view-layer button').forEach(b=>press(b,b.dataset.view===view));
+  text('#save span',view==='output'?'Save image':view==='L'?'Save light map':'Save reflectance');
+  text('#gamma-tip',view==='L'?'The light map is shared by all three color channels.':view==='R'?'Estimated surface colors before relighting.':g===0?'Only reflectance remains when γ is zero.':g===1?'The two layers now reconstruct the projected frame.':g===.14?'The paper uses 0.14 for very dark LOL images.':g===.2?'The authors’ general setting for night scenes.':g<.20?'Lower values lift shadows and reduce shading.':'Higher values leave more of the scene in shadow.');
   if(!data)return;
-  const {light,refl,image}=data,p=image.data,lut=Float32Array.from({length:256},(_,v)=>Math.pow(v/255,g));
-  for(let k=0;k<p.length;k+=4){
-    const v=lut[light[k]];p[k]=v*refl[k];p[k+1]=v*refl[k+1];p[k+2]=v*refl[k+2];p[k+3]=255;
+  const {light,refl,image,L,R}=data,p=image.data;
+  const lut=L?null:Float32Array.from({length:256},(_,v)=>Math.pow(v/255,g));
+  for(let k=0,j=0;k<p.length;k+=4,j++){
+    const l=L?L[j]:light[k]/255;
+    if(view==='L')p[k]=p[k+1]=p[k+2]=l*255;
+    else if(L){
+      const v=view==='R'?255:Math.pow(l,g)*255;
+      for(let c=0;c<3;c++)p[k+c]=Math.floor(v*R[3*j+c]);
+    }else{
+      const v=view==='R'?1:lut[light[k]];
+      p[k]=v*refl[k];p[k+1]=v*refl[k+1];p[k+2]=v*refl[k+2];
+    }
+    p[k+3]=255;
   }
   ctx.putImageData(image,0,0);
 }
-control.oninput=()=>{cancelAnimationFrame(scheduled);scheduled=requestAnimationFrame(paint)};
-$$('#presets button').forEach(b=>b.onclick=()=>{control.value=b.dataset.g;paint()});
-on('#save','click',()=>canvas.toBlob(blob=>{
-  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;
-  a.download='PairLIE-'+scenes[labIndex][0]+'-'+Number(control.value).toFixed(2)+'.png';a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),8000);
-}));
+control.oninput=()=>{view='output';cancelAnimationFrame(scheduled);scheduled=requestAnimationFrame(paint)};
+$$('#presets button').forEach(b=>b.onclick=()=>{control.value=b.dataset.g;view='output';paint()});
+$$('#view-layer button').forEach(b=>b.onclick=()=>{view=b.dataset.view;paint()});
+on('#save','click',()=>{
+  paint();
+  const name='PairLIE-'+(labIndex===-1?'photo':scenes[labIndex][0])+'-'+(view==='output'?Number(control.value).toFixed(2):view)+'.png';
+  canvas.toBlob(blob=>{
+    if(!blob)return;
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;
+    a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),8000);
+  });
+});
+
+// Decode locally, orient via the browser, and build an image-sized worker job.
+// The worker never receives the file name or any EXIF metadata.
+async function openPhoto(file){
+  if(!file)return;
+  const id=nextJob();
+  let failure='Choose a readable JPEG, PNG, WebP or AVIF photo.';
+  const fail=()=>{
+    if(id!==job)return;
+    if(worker){worker.terminate();worker=null}
+    setBusy();text('#photo-status',failure);
+  };
+  setBusy('Reading your photo…',true);
+  try{
+    if(file.type&& !['image/jpeg','image/png','image/webp','image/avif'].includes(file.type))throw Error();
+    if(!file.size||file.size>48*1024*1024){failure='Choose an image smaller than 48 MB.';throw Error()}
+    const im=new Image(),url=URL.createObjectURL(file);
+    try{im.src=url;await im.decode()}finally{URL.revokeObjectURL(url)}
+    if(id!==job)return;
+    if(Math.min(im.naturalWidth,im.naturalHeight)<2)throw Error();
+    const factor=Math.min(1,640/Math.max(im.naturalWidth,im.naturalHeight),Math.sqrt(250000/(im.naturalWidth*im.naturalHeight)));
+    const width=Math.max(2,Math.floor(im.naturalWidth*factor)),height=Math.max(2,Math.floor(im.naturalHeight*factor));
+    const frame=document.createElement('canvas');frame.width=width;frame.height=height;
+    const context=frame.getContext('2d');context.fillStyle='black';context.fillRect(0,0,width,height);
+    context.imageSmoothingQuality='high';context.drawImage(im,0,0,width,height);
+    const rgba=context.getImageData(0,0,width,height).data;
+    if(typeof WebAssembly==='undefined'||!window.Worker||!window.crypto?.subtle||!window.PAIR_WORKER){
+      failure='Open this demo in a current browser with WebAssembly and secure local processing enabled.';throw Error();
+    }
+    setBusy('Preparing the PairLIE model…',true);
+    let weights;
+    try{
+      modelPromise??=fetchModel();
+      weights=await modelPromise;
+      if(id!==job)return;
+      fetchAbort=null;
+    }catch(e){
+      if(id!==job)return;
+      fetchAbort=null;modelPromise=null;$('#model-help').hidden=false;
+      failure='Could not download the model. Load the official weights below, then reopen your photo.';throw e;
+    }
+    failure='Processing failed. Try a smaller image in a browser with WebAssembly SIMD.';
+    const workerURL=URL.createObjectURL(new Blob([window.PAIR_WORKER],{type:'text/javascript'}));
+    try{worker=new Worker(workerURL)}finally{URL.revokeObjectURL(workerURL)}
+    setBusy('Projecting the input…',true,1);
+    worker.onerror=fail;
+    worker.onmessage=({data:msg})=>{
+      if(id!==job)return;
+      if(msg.error){fail();return}
+      if(msg.step){setBusy(msg.step<5?'Projecting the input…':msg.step<10?'Estimating light…':'Estimating reflectance…',true,msg.step);return}
+      worker.terminate();worker=null;
+      labIndex=-1;data={L:msg.L,R:msg.R};
+      showOriginal('Your photo',frame.toDataURL(),width,height);
+      text('#photo-status','PairLIE · '+width+' × '+height+' px · Processed locally');
+    };
+    worker.postMessage({rgba,width,height,weights},[rgba.buffer]);
+  }catch{fail()}
+}
+on('#cancel-photo','click',()=>{nextJob();setBusy()});
+on('#pick-photo','click',()=>$('#file').click());
+on('#file','change',e=>{const f=e.target.files[0];e.target.value='';openPhoto(f)});
+on('#pick-model','click',()=>$('#model-file').click());
+on('#model-file','change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    if(f.size!==1377483)throw Error();
+    const weights=await verify(await f.arrayBuffer());
+    modelPromise=Promise.resolve(weights);$('#model-help').hidden=true;
+    text('#photo-status','Weights verified. Open your photo again.');
+  }catch{text('#photo-status','Select the original PairLIE.pth linked below.')}
+});
+on('#clear-photo','click',()=>{
+  data=null;labIndex=lastExample;
+  $('#raw').src='assets/'+scenes[lastExample][0]+'-low.webp';canvas.width=canvas.width;
+  $('#clear-photo').hidden=true;text('#lab-name',nameAt(lastExample));loadLayers(lastExample);
+});
+const drop=$('#studio .playground'),hint=$('.drop-message');
+drop.ondragover=e=>{e.preventDefault();hint.hidden=false;e.dataTransfer.dropEffect='copy'};
+drop.ondragleave=e=>{if(!drop.contains(e.relatedTarget))hint.hidden=true};
+drop.ondrop=e=>{e.preventDefault();hint.hidden=true;openPhoto(e.dataTransfer.files[0])};
 loadLayers(labIndex);
 on('#inspect-failure','click',()=>{control.value='.2';loadLayers(2);location.hash='studio'});
 
